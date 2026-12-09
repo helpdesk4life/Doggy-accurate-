@@ -1,7 +1,7 @@
 """Password hashing and JWT issuing/verification.
 
 Passwords use stdlib ``scrypt`` with a per-user salt, so there is no native
-dependency to build. Tokens are HS256 JWTs signed with ``JWT_SECRET``.
+dependency to build. Tokens are HS512 JWTs signed with ``JWT_SECRET``.
 
 Two token types are issued:
 
@@ -150,7 +150,7 @@ def _encode(user_id: str, token_type: str, version: int, ttl: int, jti: str | No
     }
     if jti is not None:
         payload["jti"] = jti
-    return jwt.encode(payload, config.settings.jwt_secret, algorithm="HS256")
+    return jwt.encode(payload, config.settings.jwt_secret, algorithm="HS512")
 
 
 def issue_tokens(user_id: str, version: int) -> TokenPair:
@@ -204,7 +204,7 @@ def generate_password() -> str:
 def decode_token(token: str, expected_type: str) -> Claims:
     """Verify signature and expiry, then check the token is the type we expect."""
     try:
-        payload = jwt.decode(token, config.settings.jwt_secret, algorithms=["HS256"])
+        payload = jwt.decode(token, config.settings.jwt_secret, algorithms=["HS512"])
     except jwt.PyJWTError as exc:
         raise InvalidToken(str(exc)) from exc
 

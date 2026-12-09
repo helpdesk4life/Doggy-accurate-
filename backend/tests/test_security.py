@@ -408,7 +408,7 @@ def test_production_refuses_the_public_development_secret():
 def test_production_accepts_a_real_secret():
     settings = config.Settings(
         environment="production",
-        jwt_secret="a" * 48,
+        jwt_secret="a" * 64,
         public_base_url="https://backend.example.com",
         # The email guard is a separate check; see the tests below.
         allow_logging_email=True,
@@ -420,7 +420,7 @@ def test_production_accepts_a_real_secret():
 def test_production_refuses_to_log_reset_codes():
     settings = config.Settings(
         environment="production",
-        jwt_secret="a" * 48,
+        jwt_secret="a" * 64,
         public_base_url="https://backend.example.com",
     )
 
@@ -431,7 +431,7 @@ def test_production_refuses_to_log_reset_codes():
 def test_production_accepts_an_acknowledged_logging_sender():
     settings = config.Settings(
         environment="production",
-        jwt_secret="a" * 48,
+        jwt_secret="a" * 64,
         public_base_url="https://backend.example.com",
         allow_logging_email=True,
     )
@@ -442,7 +442,7 @@ def test_production_accepts_an_acknowledged_logging_sender():
 def test_production_refuses_a_plain_http_base_url():
     settings = config.Settings(
         environment="production",
-        jwt_secret="a" * 48,
+        jwt_secret="a" * 64,
         public_base_url="http://backend.example.com",
         allow_logging_email=True,
     )
@@ -454,7 +454,7 @@ def test_production_refuses_a_plain_http_base_url():
 def test_production_refuses_a_localhost_base_url():
     settings = config.Settings(
         environment="production",
-        jwt_secret="a" * 48,
+        jwt_secret="a" * 64,
         public_base_url="https://localhost:8000",
         allow_logging_email=True,
     )

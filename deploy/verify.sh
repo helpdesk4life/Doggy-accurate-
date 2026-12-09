@@ -25,6 +25,7 @@ CADDYFILE="${CADDYFILE:-/etc/caddy/Caddyfile}"
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 COMPOSE_DIR="$REPO/backend"
+ENV_FILE="${ENV_FILE:-$COMPOSE_DIR/.env}"
 
 fails=0
 skips=0
@@ -37,8 +38,9 @@ note() { printf '      %s\n' "$1"; }
 section() { printf '\n== %s ==\n' "$1"; }
 
 # --- 1. Caddy binary -------------------------------------------------------
-# basic_auth was introduced in Caddy 2.8; before that the directive was
-# basicauth. On an older binary the whole config is rejected, the reload fails,
+# 2.10 is the floor: basic_auth exists since 2.8, but 2.10 is the first release
+# built on Go 1.24, which negotiates the X25519MLKEM768 hybrid post-quantum key
+# exchange on TLS 1.3. On an older binary the whole config is rejected, the reload fails,
 # and Caddy keeps serving whatever it was already serving — which on a fresh
 # install is the default :80 hello page. Nothing listens on 443 and every HTTPS
 # connection is refused.
@@ -50,11 +52,11 @@ else
 	version="$(caddy version 2>/dev/null | awk '{print $1}' | sed 's/^v//')"
 	if [ -z "$version" ]; then
 		fail "caddy version printed nothing"
-	elif [ "$(printf '%s\n2.8.0\n' "$version" | sort -V | head -1)" = "2.8.0" ]; then
-		pass "caddy $version (>= 2.8, so basic_auth is understood)"
+	elif [ "$(printf '%s\n2.10.0\n' "$version" | sort -V | head -1)" = "2.10.0" ]; then
+		pass "caddy $version (>= 2.10, so basic_auth is understood and TLS 1.3 uses the PQ key exchange)"
 	else
-		fail "caddy $version is older than 2.8; basic_auth in $CADDYFILE will be rejected"
-		note "either upgrade Caddy, or change basic_auth to basicauth in the Caddyfile"
+		fail "caddy $version is older than 2.10; the post-quantum TLS key exchange is unavailable"
+		note "upgrade Caddy from dl.cloudsmith.io (see deploy/VPS.md section 6), then systemctl reload caddy"
 	fi
 fi
 
@@ -221,6 +223,59 @@ elif printf '%s' "$issuer" | grep -qi 'Caddy Local Authority'; then
 	note "the local backend/Caddyfile is loaded instead of deploy/Caddyfile"
 else
 	pass "$BACKEND_HOST certificate issuer: ${issuer#issuer=}"
+fi
+
+# --- 13. Post-quantum transport --------------------------------------------
+# deploy/Caddyfile pins `protocols tls1.3`, and Caddy >= 2.10 (Go 1.24)
+# negotiates the X25519MLKEM768 hybrid post-quantum key exchange on TLS 1.3.
+# These checks fail loudly when a deploy lands on an older Caddy or a Caddyfile
+# without the pin, so the post-quantum upgrade cannot be pushed half-way.
+section "Post-quantum transport"
+
+if grep -q 'protocols[[:space:]]\+tls1\.3' "$CADDYFILE" 2>/dev/null; then
+	pass "$CADDYFILE pins TLS 1.3"
+else
+	fail "$CADDYFILE does not pin 'protocols tls1.3'"
+	note "sudo cp $REPO/deploy/Caddyfile $CADDYFILE && sudo systemctl reload caddy"
+fi
+
+if echo | openssl s_client -connect "$BACKEND_HOST:443" -servername "$BACKEND_HOST" -tls1_2 >/dev/null 2>&1; then
+	fail "TLS 1.2 is still accepted by $BACKEND_HOST"
+	note "reload Caddy with the pinned Caddyfile: sudo systemctl reload caddy"
+else
+	pass "TLS 1.2 is refused"
+fi
+
+pq_group="$(echo | openssl s_client -connect "$BACKEND_HOST:443" -servername "$BACKEND_HOST" -tls1_3 2>/dev/null | grep -i 'Server Temp Key' || true)"
+if printf '%s' "$pq_group" | grep -qi 'X25519MLKEM768'; then
+	pass "TLS 1.3 negotiates the X25519MLKEM768 post-quantum key exchange"
+elif [ -z "$pq_group" ]; then
+	fail "could not complete a TLS 1.3 handshake with $BACKEND_HOST:443"
+else
+	fail "TLS 1.3 negotiated '${pq_group#*: }', not the post-quantum hybrid"
+	note "needs Caddy >= 2.10 (Go 1.24): caddy version"
+fi
+
+# --- 14. JWT secret length -------------------------------------------------
+# Tokens are HS512 since the post-quantum PR, and config.validate() refuses to
+# boot below 64 bytes, so a box running a shorter secret has a backend that is
+# down. Only the length is ever printed, never the value.
+section "JWT secret (HS512)"
+
+if [ ! -r "$ENV_FILE" ]; then
+	skip "$ENV_FILE is missing or unreadable; cannot check the JWT_SECRET length"
+elif ! grep -q '^JWT_SECRET=' "$ENV_FILE"; then
+	fail "$ENV_FILE has no JWT_SECRET line"
+else
+	secret="$(sed -n 's/^JWT_SECRET=//p' "$ENV_FILE" | tail -1)"
+	bytes="${#secret}"
+	if [ "$bytes" -ge 64 ]; then
+		pass "JWT_SECRET in $ENV_FILE is $bytes bytes (>= 64 required for HS512)"
+	else
+		fail "JWT_SECRET in $ENV_FILE is only $bytes bytes; HS512 needs >= 64 and the backend refuses to boot"
+		note "rotate without printing it: JWT_SECRET=\$(python3 -c \"import secrets; print(secrets.token_urlsafe(48))\")"
+		note "then: cd $COMPOSE_DIR && docker compose up -d"
+	fi
 fi
 
 # --- Summary ---------------------------------------------------------------

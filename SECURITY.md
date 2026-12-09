@@ -66,6 +66,22 @@ Out of scope:
 - Social engineering, or attacks against the operator's personal accounts or
   machines.
 
+## Post-quantum posture
+
+- Transport: `deploy/Caddyfile` pins TLS 1.3 and the VPS runs Caddy >= 2.10
+  (Go 1.24), which negotiates the X25519MLKEM768 hybrid key exchange
+  (ML-KEM-768 + X25519) by default, so recorded handshakes cannot be decrypted
+  later by a quantum attacker.
+- Session tokens: HS512 (HMAC-SHA-512) with a >= 64-byte `JWT_SECRET`, enforced
+  at startup. Grover's algorithm only halves symmetric strength, so 512-bit
+  HMAC remains ~256-bit post-quantum.
+- Local storage on Android: AES-256-GCM with a non-exportable Keystore key,
+  ~128-bit post-quantum, the accepted target for symmetric crypto.
+- Password hashing: scrypt is memory-hard, which quantum computers do not
+  accelerate meaningfully; no change needed.
+- The app uses no asymmetric signatures; if one is ever added, use ML-DSA
+  (FIPS 204), not RSA or ECC.
+
 ## Known, documented non-issues
 
 Do not report these — they are deliberate and already gated:
