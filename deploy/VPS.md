@@ -391,7 +391,8 @@ caller choose its own rate-limit bucket. Ignore the warning.
 sudo bash ~/dog/deploy/verify.sh
 ```
 
-Twelve checks, ordered from the Caddy version down to the certificate issuer.
+Fourteen checks, ordered from the Caddy version down to the certificate issuer
+and the post-quantum transport / JWT secret checks.
 The first FAIL is the layer that is broken; everything below it is a consequence
 of that one. The script exits non-zero if anything failed, so it is safe to use
 as the last step of a deploy and the first step of a diagnosis, and it changes
@@ -598,6 +599,36 @@ line.
 (if Gmail starts rejecting, alerts stop silently — the heartbeat is the answer
 to that too), there is no history or graph, and nothing alerts on a slow
 response, only on a wrong one.
+
+## 15. Post-quantum upgrade (2026-12, PR #11)
+
+Mikywalk's transport and session tokens moved to a post-quantum posture. After
+pulling the new code on the box, three things must happen **before** the backend
+is restarted, or it refuses to boot / serves without PQ:
+
+```bash
+# 1. Rotate the JWT secret to >= 64 bytes (HS512). Never print the old value.
+cd ~/dog/backend
+JWT_SECRET=$(python3 -c "import secrets; print(secrets.token_urlsafe(48))")  # 64 bytes
+sed -i "s/^JWT_SECRET=.*/JWT_SECRET=$JWT_SECRET/" .env
+
+# 2. Make sure the host Caddy is >= 2.10 (Go 1.24 -> X25519MLKEM768 PQ key
+#    exchange on TLS 1.3). Section 6 above covers the install; check with:
+caddy version    # must print v2.10.0 or newer
+
+# 3. Load the Caddyfile that pins `protocols tls1.3` and restart the stack.
+sudo cp ~/dog/deploy/Caddyfile /etc/caddy/Caddyfile
+sudo systemctl reload caddy
+cd ~/dog/backend && docker compose up -d --build
+```
+
+Then verify — sections 13 and 14 of `deploy/verify.sh` are the new warnings:
+`sudo bash ~/dog/deploy/verify.sh` must show PASS for "Caddy >= 2.10", "pins
+TLS 1.3", "TLS 1.2 is refused", "X25519MLKEM768" and "JWT_SECRET is N bytes
+(>= 64)". A FAIL there means the PQ upgrade was pushed half-way.
+
+What did not change: AES-256-GCM in the Android Keystore and scrypt password
+hashing are already quantum-safe at their key sizes (see SECURITY.md).
 
 ## What this does not do
 
