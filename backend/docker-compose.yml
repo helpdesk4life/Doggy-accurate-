@@ -56,7 +56,7 @@ services:
       # public development secret. See app/config.py.
       MIKYWALK_ENV: ${MIKYWALK_ENV:-development}
       # Override this in a .env file or the shell before exposing the service.
-      JWT_SECRET: ${JWT_SECRET:-dev-insecure-secret-change-me-0123456789}
+      JWT_SECRET: ${JWT_SECRET:-dev-insecure-secret-change-me-0123456789-dev-only-not-for-production}
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8000}
       # Registration needs a single-use code, minted with scripts/mint_invites.py.
       # This is what stops /auth/register being used to ask whether an address
