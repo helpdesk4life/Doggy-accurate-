@@ -163,14 +163,18 @@ apt update && apt install -y caddy
 ```
 
 **Check the version before loading any config.** `basic_auth` in
-`deploy/Caddyfile` only exists from Caddy 2.8 onwards. On an older binary the
+`deploy/Caddyfile` only exists from Caddy 2.8 onwards, and 2.10 is required for
+the post-quantum transport: it is the first release built on Go 1.24, which
+negotiates the X25519MLKEM768 hybrid key exchange (ML-KEM-768 + X25519) on
+TLS 1.3, and `deploy/Caddyfile` pins `protocols tls1.3` so that path is always
+taken. On an older binary the
 whole config is rejected, `systemctl reload caddy` fails, and Caddy keeps serving
 whatever it was already serving — on a fresh install that is the default `:80`
 hello page, so nothing ever listens on 443 and every HTTPS connection is
 refused. That is exactly how the first deployment failed.
 
 ```bash
-caddy version                 # must print v2.8.0 or newer
+caddy version                 # must print v2.10.0 or newer
 apt policy caddy | head -5    # the candidate must come from dl.cloudsmith.io,
                               # not from Ubuntu's own repository (2.6.x on 24.04)
 ```

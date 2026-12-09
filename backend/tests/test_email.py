@@ -131,7 +131,7 @@ def test_a_dead_connection_is_closed_when_quit_fails(smtp, monkeypatch):
 def smtp_settings(**overrides) -> config.Settings:
     options = {
         "environment": "production",
-        "jwt_secret": "a" * 48,
+        "jwt_secret": "a" * 64,
         "public_base_url": "https://backend.example.com",
         "email_sender": "smtp",
         "smtp_host": "smtp.example.com",

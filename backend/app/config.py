@@ -4,10 +4,10 @@ from dataclasses import dataclass
 # The secret that ships in the repo. Anyone who reads this file can mint tokens
 # for a deployment that forgot to override it, so it is only ever acceptable in
 # development. See Settings.validate().
-DEV_JWT_SECRET = "dev-insecure-secret-change-me-0123456789"
+DEV_JWT_SECRET = "dev-insecure-secret-change-me-0123456789-dev-only-not-for-production"
 
-# HS256 wants at least 32 bytes of key material.
-MIN_JWT_SECRET_BYTES = 32
+# HS512 wants at least 64 bytes of key material.
+MIN_JWT_SECRET_BYTES = 64
 
 DEVELOPMENT_ENVIRONMENTS = frozenset({"development", "dev", "local", "test"})
 
@@ -47,7 +47,7 @@ class Settings:
 
     # Auth. The default secret is deliberately obvious so an unconfigured
     # deployment is easy to spot; docker-compose sets a real one. It is 40 bytes
-    # because HS256 wants at least 32.
+    # because HS512 wants at least 64.
     jwt_secret: str = os.getenv("JWT_SECRET", DEV_JWT_SECRET)
     access_token_ttl_seconds: int = int(os.getenv("ACCESS_TOKEN_TTL_SECONDS", "900"))
     refresh_token_ttl_seconds: int = int(os.getenv("REFRESH_TOKEN_TTL_SECONDS", "2592000"))
@@ -129,7 +129,7 @@ class Settings:
         if len(self.jwt_secret.encode()) < MIN_JWT_SECRET_BYTES:
             raise RuntimeError(
                 f"JWT_SECRET is {len(self.jwt_secret.encode())} bytes; "
-                f"HS256 needs at least {MIN_JWT_SECRET_BYTES}. "
+                f"HS512 needs at least {MIN_JWT_SECRET_BYTES}. "
                 "Generate one with: python -c \"import secrets; print(secrets.token_urlsafe(48))\""
             )
 

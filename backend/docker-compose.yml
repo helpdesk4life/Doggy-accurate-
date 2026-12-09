@@ -99,7 +99,7 @@ services:
   # TLS terminator. Caddy issues itself a local CA, so wss:// works without a
   # domain. Point the app at wss://<host>:8443/ws/walk once you trust the CA.
   caddy:
-    image: caddy:2-alpine
+    image: caddy:2.10-alpine
     restart: unless-stopped
     ports:
       - "8443:8443"
